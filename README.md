@@ -1,62 +1,63 @@
-# Inl-mning1
-Inlämning 1 till kursen Databaser
-
 Marwan Ouadi, YH26
 
-Inlämning 1: Databasdesign – Liten Bokhandel
+# Inlämning 1: Databas för en liten bokhandel
 
-Översikt
-Detta projekt innehåller ett ER-diagram samt en relationsdatabas i SQL för en mindre bokhandel. Systemet hanterar bokhandelns sortiment och lagersaldo, kundregister, beställningar samt enskilda orderrader.
+## Beskrivning
+Detta projekt är en databas för en mindre bokhandel. Systemet håller koll på bokhandelns böcker, lagersaldo, kunder, beställningar och vilka böcker som ingår i varje beställning.
 
-ER-diagram
-![ER-diagram för Liten Bokhandel](images/er-diagram.png)
-
-Entiteter, Nycklar och Kardinaliteter
-
-Databasen består av fyra tabeller som motsvarar entiteterna i ER-diagrammet:
-
-1. **`Customers`**
-   * **Primärnyckel (PK):** `CustomerID`
-   * **Unik nyckel (UK):** `Email`
-   * **Attribut:** `Name`, `Email`, `Phone`, `Address`
-2. **`Books`**
-   * **Primärnyckel (PK):** `ISBN`
-   * **Attribut:** `Title`, `Author`, `Price`, `StockQuantity`
-3. **`Orders`**
-   * **Primärnyckel (PK):** `OrderID`
-   * **Främmande nyckel (FK):** `CustomerID` → refererar till `Customers(CustomerID)`
-   * **Attribut:** `CustomerID`, `OrderDate`, `TotalAmount`
-4. **`OrderItems`** (Kopplingstabell / Associativ entitet)
-   * **Primärnyckel (PK):** `OrderItemID`
-   * **Främmande nycklar (FK):** `OrderID` → refererar till `Orders(OrderID)`, `ISBN` → refererar till `Books(ISBN)`
-   * **Unik kombination (UK):** `(OrderID, ISBN)`
-   * **Attribut:** `OrderID`, `ISBN`, `Quantity`, `UnitPrice`
-
-### Tolkning av relationer ($1:N$)
-* **`Customers` – `Orders` ($1:N$):** En kund (`1`) kan lägga noll eller flera beställningar (`N`), medan varje beställning tillhör exakt en kund via `CustomerID(FK)`.
-* **`Orders` – `OrderItems` ($1:N$):** En beställning (`1`) innehåller en eller flera orderrader (`N`), kopplade via `OrderID(FK)`.
-* **`Books` – `OrderItems` ($1:N$):** En bok (`1`) kan ingå i många orderrader över tid (`N`), kopplade via `ISBN(FK)`.
-* **Många-till-många ($M:N$):** Eftersom en beställning kan innehålla flera böcker och en bok kan finnas i flera beställningar har relationen lösts upp med kopplingstabellen `OrderItems`.
+## ER-diagram
+![ER-diagram för bokhandeln](images/er-diagram.png)
 
 ---
 
-## Motivering av designval
+## Tabeller och nycklar
 
-* **Val av primärnycklar (`CustomerID`, `OrderID`, `OrderItemID` och `ISBN`):**
-  För kunder, beställningar och orderrader används automatiskt uppräknande heltal (`AUTO_INCREMENT`) som surrogatnycklar för snabb indexering vid `JOIN`-operationer. För böcker används `ISBN` som naturlig primärnyckel eftersom varje bokutgåva redan har ett globalt unikt ISBN-nummer.
-* **Historisk prissättning (`UnitPrice` i `OrderItems`):**
-  Bokens aktuella butikspris lagras i `Books(Price)`, medan det faktiska inköpspriset vid köptillfället sparas i `OrderItems(UnitPrice)`. På så sätt påverkas inte historiska ordrar eller kvitton om bokhandeln ändrar priset på en bok i framtiden.
-* **Sammansatt unik begränsning i `OrderItems`:**
-  Även om `OrderItemID` är primärnyckel används `UNIQUE (OrderID, ISBN)` för att garantera att samma bok inte kan registreras på två separata rader i samma order – istället ska `Quantity` ökas.
-* **Hantering av `TotalAmount` (3NF-avvägning):**
-  I en strikt normaliserad databas (3NF) är `TotalAmount` i `Orders` ett härlett värde som kan beräknas via `SUM(Quantity * UnitPrice)` från `OrderItems`. Attributet finns ändå med i `Orders` enligt kravspecifikationen för att möjliggöra snabba utläsningar av orderhistorik utan att behöva aggregera samtliga orderrader vid varje sökning.
-* **Datatyper och integritetsregler (`DECIMAL`, `CHECK`, `RESTRICT`/`CASCADE`):**
-  * `DECIMAL(10, 2)` används för priser och belopp för att undvika avrundningsfel som uppstår med flyttal (`FLOAT`).
-  * `CHECK`-villkor förhindrar negativa priser, negativt lagersaldo eller orderrader med `Quantity <= 0`.
-  * `ON DELETE RESTRICT` på `Orders` och `Books` förhindrar att kunder med orderhistorik eller sålda böcker raderas av misstag. `ON DELETE CASCADE` på relationen mellan `Orders` och `OrderItems` gör att orderrader städas upp automatiskt om en hel order tas bort.
-* **Vidareutveckling inför projektet:**
-  Om systemet skalas upp bör `Name` och `Address` i `Customers` delas upp i atomära kolumner (`FirstName`, `LastName`, `StreetAddress`, `PostalCode`, `City`) enligt första normalformen (1NF), samt `Author` brytas ut till en egen `Authors`-tabell med en kopplingstabell för att hantera böcker med flera författare.
+Databasen består av fyra tabeller som hänger ihop med primärnycklar (PK) och främmande nycklar (FK):
 
-## Körinstruktioner
-1. Öppna MySQL Workbench
-2. Kör hela filen `inlamning1.sql`. Skriptet skapar databasen `liten_bokhandel`, bygger alla tabeller, lägger in testdata och kör verifierande `SELECT`-frågor.
+1. **`Customers` (Kunder)**
+   * **PK:** `CustomerID` (skapas automatiskt för varje ny kund)
+   * **Unik (UNIQUE):** `Email`
+   * **Övriga kolumner:** `Name`, `Phone`, `Address`
+
+2. **`Books` (Böcker)**
+   * **PK:** `ISBN` (eftersom varje bok redan har ett eget unikt ISBN-nummer)
+   * **Övriga kolumner:** `Title`, `Author`, `Price`, `StockQuantity`
+
+3. **`Orders` (Beställningar)**
+   * **PK:** `OrderID` (unikt ordernummer som räknas upp automatiskt)
+   * **FK:** `CustomerID` (kopplar beställningen till rätt kund i `Customers`)
+   * **Övriga kolumner:** `OrderDate`, `TotalAmount`
+
+4. **`OrderItems` (Orderrader)**
+   * **PK:** `OrderItemID`
+   * **FK:** `OrderID` (kopplar raden till rätt beställning i `Orders`)
+   * **FK:** `ISBN` (kopplar raden till rätt bok i `Books`)
+   * **Övriga kolumner:** `Quantity`, `UnitPrice`
+
+---
+
+## Hur relationerna fungerar (1 och N)
+* **`Customers` till `Orders` (1 till N):** En kund (`1`) kan göra många beställningar (`N`), men varje beställning tillhör bara en kund.
+* **`Orders` till `OrderItems` (1 till N):** En beställning (`1`) kan innehålla många orderrader (`N`).
+* **`Books` till `OrderItems` (1 till N):** Samma bok (`1`) kan vara med på många olika orderrader (`N`) i olika beställningar.
+
+---
+
+## Mina designval (Motivering)
+
+* **Varför jag har med tabellen `OrderItems`:**
+  En beställning kan innehålla flera olika böcker, och samma bok kan köpas av många olika kunder. För att lösa det på ett bra sätt i en databas behövs en kopplingstabell emellan (`OrderItems`) som håller koll på vilka böcker och hur många exemplar som ligger i varje order.
+* **Varför priset sparas på två ställen (`Price` och `UnitPrice`):**
+  I `Books` ligger bokens nuvarande pris. I `OrderItems` sparas priset som gällde just när kunden köpte boken (`UnitPrice`). Om bokhandeln höjer priset på en bok i framtiden så ändras inte summan på gamla ordrar och kvitton.
+* **Varför `Email` och `(OrderID, ISBN)` är `UNIQUE`:**
+  `UNIQUE` på `Email` gör att samma kund inte råkar registreras två gånger med samma mejladress. I `OrderItems` gör `UNIQUE (OrderID, ISBN)` att samma bok inte kan läggas in på två separata rader i samma order – köper kunden två exemplar ändrar man istället `Quantity` till 2.
+* **Val av datatyper (`DECIMAL` och `INT`):**
+  För priser och totalbelopp använder jag `DECIMAL(10, 2)` istället för vanliga decimaltal (`FLOAT`) så att det inte blir avrundningsfel med ören. För antal och lagersaldo används heltal (`INT`) med spärren att värdet inte får vara negativt.
+* **Skydd mot att råka radera historik (`RESTRICT`):**
+  Jag har lagt in en regel som stoppar radering av en kund eller en bok om de redan finns med i en gammal beställning. På så sätt försvinner aldrig historiken över vem som har handlat vad.
+
+---
+
+## Köra SQL-filen
+1. Öppna MySQL Workbench.
+2. Öppna filen `inlamning1.sql` och kör hela skriptet. Då skapas databasen `liten_bokhandel` med alla tabeller, testdata och `SELECT`-frågor automatiskt.
